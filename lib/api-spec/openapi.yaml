@@ -1,0 +1,339 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Anonymous Messaging API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: users
+    description: User registration and profile
+  - name: messages
+    description: Sending and reading anonymous messages
+  - name: whatsapp
+    description: WhatsApp bot webhook
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /users/register:
+    post:
+      operationId: registerUser
+      tags: [users]
+      summary: Register a new user
+      description: Create a new user with a username and PIN. Returns the user's unique token for sharing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterUserRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileWithToken"
+        "409":
+          description: Username already taken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{username}:
+    get:
+      operationId: getUserProfile
+      tags: [users]
+      summary: Get a user's public profile
+      description: Returns public info about a user for sending them messages. Does not expose the unique token.
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/token/{token}:
+    get:
+      operationId: getUserByToken
+      tags: [users]
+      summary: Get a user by unique token
+      description: Resolves a user by their secret unique token. Used for the token-based shareable link.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: Token not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /messages/send:
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Send an anonymous message
+      description: Send an anonymous message to a user by username. No sender info is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSentResponse"
+        "404":
+          description: Recipient not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /messages/inbox:
+    post:
+      operationId: getInbox
+      tags: [messages]
+      summary: Get inbox (PIN authenticated)
+      description: Returns all messages for the authenticated user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InboxRequest"
+      responses:
+        "200":
+          description: Inbox messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /whatsapp/webhook:
+    post:
+      operationId: whatsappWebhook
+      tags: [whatsapp]
+      summary: Twilio WhatsApp webhook
+      description: Receives incoming WhatsApp messages from Twilio and responds with TwiML
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/TwilioWebhookPayload"
+      responses:
+        "200":
+          description: TwiML response
+          content:
+            text/xml:
+              schema:
+                type: string
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    RegisterUserRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 2
+          maxLength: 30
+          pattern: "^[a-zA-Z0-9_]+$"
+        pin:
+          type: string
+          minLength: 4
+          maxLength: 8
+      required:
+        - username
+        - pin
+
+    UserProfile:
+      type: object
+      properties:
+        username:
+          type: string
+        messageCount:
+          type: integer
+      required:
+        - username
+        - messageCount
+
+    UserProfileWithToken:
+      type: object
+      properties:
+        username:
+          type: string
+        uniqueToken:
+          type: string
+        messageCount:
+          type: integer
+      required:
+        - username
+        - uniqueToken
+        - messageCount
+
+    SendMessageRequest:
+      type: object
+      properties:
+        recipientUsername:
+          type: string
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required:
+        - recipientUsername
+        - body
+
+    MessageSentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+
+    InboxRequest:
+      type: object
+      properties:
+        username:
+          type: string
+        pin:
+          type: string
+      required:
+        - username
+        - pin
+
+    AnonymousMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - body
+        - createdAt
+
+    InboxResponse:
+      type: object
+      properties:
+        username:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnonymousMessage"
+        total:
+          type: integer
+      required:
+        - username
+        - messages
+        - total
+
+    TwilioWebhookPayload:
+      type: object
+      properties:
+        From:
+          type: string
+        Body:
+          type: string
+        To:
+          type: string
+      required:
+        - From
+        - Body
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: string
+      required:
+        - error

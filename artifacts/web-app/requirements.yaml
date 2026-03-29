@@ -1,0 +1,13 @@
+packages:
+  "framer-motion": "For fluid page transitions, micro-interactions, and entry animations"
+  "date-fns": "For formatting human-readable timestamps in the inbox"
+  "lucide-react": "For beautiful, consistent iconography across the application"
+
+images:
+  - path: "artifacts/web-app/public/images/hero-abstract.png"
+    description: "A high-end, 3D abstract fluid mesh background in deep indigo, electric violet, and soft pink on a clean white background. Premium, glossy, modern, minimalist aesthetic."
+    aspect_ratio: "16:9"
+
+notes:
+  - "The API provides Orval-generated hooks via @workspace/api-client-react which are used directly."
+  - "There is no lookup-by-token endpoint in the provided API spec, so the /t/:token route will display a graceful error state."
